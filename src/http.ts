@@ -25,6 +25,7 @@ import { ALLOWED_TOOL_NAMES } from "./tools.js";
 import { verifyS2sHeader, S2S_HEADER } from "./s2s-verify.js";
 import { isKnownPlaceholderSecret } from "./http-startup.js";
 import type { ChildPool } from "./pool.js";
+import { MAX_REQUEST_BODY_BYTES } from "./input-limits.js";
 
 const CORS_ALLOW_HEADERS = [
   "Content-Type",
@@ -81,6 +82,7 @@ export function createBridgeHttpServer(pool: ChildPool, options: BridgeHttpOptio
 
   const mcpHandler: McpHttpHandler = createMcpHandler(makeMcpServerFactory(pool), {
     legacy: "stateless", // dual-era posture — never 'reject' on fleet servers
+    maxRequestBodySize: MAX_REQUEST_BODY_BYTES,
     onerror: logError("serving"),
   });
   const handleMcp = toNodeHandler(mcpHandler, { onerror: logError("request adapter") });
@@ -162,6 +164,21 @@ export function createBridgeHttpServer(pool: ChildPool, options: BridgeHttpOptio
               message: `Unauthorized: ${result.error}`,
               data: { required: GATEWAY_HEADERS },
             },
+            id: null,
+          }),
+        );
+        return;
+      }
+
+      // Check the declared size of authenticated POSTs. The transport caps
+      // chunked POST bodies and handles method rejection.
+      const declaredLength = Number(headerValue(req.headers["content-length"]));
+      if (req.method === "POST" && Number.isFinite(declaredLength) && declaredLength > MAX_REQUEST_BODY_BYTES) {
+        res.writeHead(413, { "Content-Type": "application/json" });
+        res.end(
+          JSON.stringify({
+            jsonrpc: "2.0",
+            error: { code: -32600, message: `Request body exceeds ${MAX_REQUEST_BODY_BYTES} bytes` },
             id: null,
           }),
         );
