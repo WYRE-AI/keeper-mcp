@@ -160,6 +160,33 @@ describe("HTTP body cap", () => {
     expect(res.status).toBe(401);
   });
 
+  it("answers 405 for an authenticated unsupported method with an oversized Content-Length", async () => {
+    const server = await listen();
+    const status = await new Promise<number>((resolve, reject) => {
+      const req = httpRequest(
+        {
+          host: "127.0.0.1",
+          port: server.port,
+          path: "/mcp",
+          method: "PUT",
+          headers: {
+            ...HEADERS,
+            "Content-Length": Buffer.byteLength(oversized),
+            "X-Gateway-S2S": mint(S2S_SECRET),
+            "X-Keeper-Config-Base64": VALID_CONFIG_B64,
+          },
+        },
+        (res) => {
+          res.resume();
+          resolve(res.statusCode ?? 0);
+        },
+      );
+      req.on("error", reject);
+      req.end(oversized);
+    });
+    expect(status).toBe(405);
+  });
+
   it("answers 413 for a chunked body with no Content-Length", async () => {
     const server = await listen();
     const status = await new Promise<number>((resolve, reject) => {

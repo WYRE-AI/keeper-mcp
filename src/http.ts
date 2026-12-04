@@ -170,11 +170,10 @@ export function createBridgeHttpServer(pool: ChildPool, options: BridgeHttpOptio
         return;
       }
 
-      // Body cap, after the S2S and credential 401s so unauthenticated callers
-      // never see a 413. Chunked bodies are capped by the transport's
-      // maxRequestBodySize.
+      // Check the declared size of authenticated POSTs. The transport caps
+      // chunked POST bodies and handles method rejection.
       const declaredLength = Number(headerValue(req.headers["content-length"]));
-      if (Number.isFinite(declaredLength) && declaredLength > MAX_REQUEST_BODY_BYTES) {
+      if (req.method === "POST" && Number.isFinite(declaredLength) && declaredLength > MAX_REQUEST_BODY_BYTES) {
         res.writeHead(413, { "Content-Type": "application/json" });
         res.end(
           JSON.stringify({
