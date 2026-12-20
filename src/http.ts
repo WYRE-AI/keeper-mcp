@@ -64,6 +64,8 @@ const logError =
     );
   };
 
+const MCP_HTTP_METHODS = new Set(["GET", "POST", "DELETE"]);
+
 export function createBridgeHttpServer(pool: ChildPool, options: BridgeHttpOptions = {}): BridgeHttp {
   const rawFromEnv = process.env.CONDUIT_S2S_SECRET || "";
   const configured = (options.s2sSecret !== undefined ? options.s2sSecret : rawFromEnv).trim();
@@ -164,6 +166,18 @@ export function createBridgeHttpServer(pool: ChildPool, options: BridgeHttpOptio
               message: `Unauthorized: ${result.error}`,
               data: { required: GATEWAY_HEADERS },
             },
+            id: null,
+          }),
+        );
+        return;
+      }
+
+      if (!req.method || !MCP_HTTP_METHODS.has(req.method)) {
+        res.writeHead(405, { "Content-Type": "application/json", Allow: "GET, POST, DELETE" });
+        res.end(
+          JSON.stringify({
+            jsonrpc: "2.0",
+            error: { code: -32000, message: "Method not allowed." },
             id: null,
           }),
         );

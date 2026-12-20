@@ -47,6 +47,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- **MCP input limits (WYREAI-454):** Enforced a 256 KiB (262,144-byte) maximum
+  `/mcp` POST body and a 10,000-element maximum for tool-argument arrays and
+  object keys counted at every depth. Oversized POSTs return `413` with a
+  JSON-RPC error; tool calls over the element cap return a fixed `isError`
+  result and are not forwarded to the Keeper child. Upgraded the MCP SDK
+  dependencies to the patched versions (`^2.3.1` for server/client and `^2.1.1` for
+  node) addressing CVE-2026-111770 / GHSA-jm63-cq47-j5jp.
+
 - `search_secrets` is documented and classified as an **admin**-tier credential
   read, not metadata. Its result is metadata-shaped (`{uid,title,type,folder}`)
   but its match runs case-insensitive substring over the record's notes and the
