@@ -10,7 +10,7 @@
 import { createHmac } from "node:crypto";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createBridgeHttpServer, type BridgeHttp } from "../http.js";
 import {
   evaluateHttpStartup,
@@ -209,6 +209,57 @@ describe("HTTP /mcp authentication", () => {
       body: initBody,
     });
   }
+
+  describe("CORS hardening", () => {
+    const env = { CONDUIT_S2S_SECRET: S2S_SECRET, MCP_HTTP_HOST: "127.0.0.1" };
+    const allowed = "https://claude.ai, https://example.com";
+
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
+    it.each([
+      [undefined, "https://claude.ai", null],
+      ["   ", "https://claude.ai", null],
+      [allowed, undefined, null],
+      [allowed, "https://claude.ai", "https://claude.ai"],
+      [allowed, "https://example.com", "https://example.com"],
+      [allowed, "https://evil.example", null],
+      [allowed, "https://Claude.ai", null],
+      ["*", "*", null],
+    ])("checks allowlist %s with Origin %s on /health", async (list, origin, expected) => {
+      vi.stubEnv("CORS_ALLOWED_ORIGINS", list);
+      const { port } = await listen(env);
+      const res = await fetch(`http://127.0.0.1:${port}/health`, {
+        headers: origin ? { Origin: origin } : {},
+      });
+      expect(res.status).toBe(200);
+      expect(res.headers.get("Access-Control-Allow-Origin")).toBe(expected);
+      const vary = res.headers.get("Vary")?.toLowerCase().split(",").map((field) => field.trim());
+      expect(vary?.filter((field) => field === "origin") ?? []).toHaveLength(list?.trim() ? 1 : 0);
+    });
+
+    it("echoes a listed origin on preflight, 401 and signed MCP responses", async () => {
+      vi.stubEnv("CORS_ALLOWED_ORIGINS", allowed);
+      const { port } = await listen(env);
+      const Origin = "https://claude.ai";
+      const preflight = await fetch(`http://127.0.0.1:${port}/mcp`, { method: "OPTIONS", headers: { Origin } });
+      const rejected = await post(port, { Origin });
+      const signed = await post(port, {
+        Origin,
+        "X-Gateway-S2S": mintS2sHeader(S2S_SECRET),
+        "X-Keeper-Config-Base64": VALID_CONFIG_B64,
+      });
+      expect(preflight.status).toBe(204);
+      expect(rejected.status).toBe(401);
+      expect(signed.status).toBe(200);
+      for (const res of [preflight, rejected, signed]) {
+        expect(res.headers.get("Access-Control-Allow-Origin")).toBe(Origin);
+        expect(res.headers.get("Vary")).toMatch(/\borigin\b/i);
+        await res.text();
+      }
+    });
+  });
 
   it("returns 401 when the S2S header is missing or invalid and does not log the secret", async () => {
     const server = await listen({
