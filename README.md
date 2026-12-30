@@ -155,6 +155,7 @@ argv: ["serve", "--batch"]
 | `CONDUIT_S2S_SECRET` | empty (refuses to start) | Service-to-service secret. HTTP logs an error and exits non-zero when this is empty or a known placeholder (`changeme`, `secret`, `replace-me`, `your-s2s-secret`, and the other example values). Generate one with `openssl rand -hex 32`. Compose will not start without it. The value is never logged. |
 | `MCP_ALLOW_INSECURE_DEV` | unset | Set to exactly `1` only for local development to start HTTP without `CONDUIT_S2S_SECRET`. The process logs a warning, does not enforce `X-Gateway-S2S`, and binds `127.0.0.1` only. A non-loopback `MCP_HTTP_HOST` is ignored and the override is logged. A known placeholder secret still refuses to start. |
 | `MCP_HTTP_HOST` | `0.0.0.0` when a real secret is set | Bind address. A configured secret honors this value, including `0.0.0.0`. Unset keeps that historical container bind. The image and Compose set `0.0.0.0` inside the container. Without a secret, the dev bypass forces `127.0.0.1` and does not honor this variable. |
+| `CORS_ALLOWED_ORIGINS` | unset | Comma-separated list of exact, case-sensitive browser origins. Only listed origins are echoed in `Access-Control-Allow-Origin`. By default, the server omits this header. |
 | `PORT` | `8080` | Public listen port. `MCP_HTTP_PORT` is the fallback when `PORT` is unset. |
 | `KSM_MCP_BIN` | `/usr/local/bin/ksm-mcp` | Upstream binary the bridge spawns. |
 | `CHILD_HOME` | `/tmp/ksm-mcp-home` | Root under which each tenant gets its **own** `HOME` subdirectory, created at spawn. |
