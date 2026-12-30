@@ -44,6 +44,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+
+- Bump vite to 8.4.3 (via lockfile refresh) to fix CVE-2026-140097 / GHSA-p4f5-76q4-ffq7 in the dev server (WYREAI-2194).
 - `search_secrets` is documented and classified as an **admin**-tier credential
   read, not metadata. Its result is metadata-shaped (`{uid,title,type,folder}`)
   but its match runs case-insensitive substring over the record's notes and the
